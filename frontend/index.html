@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blogić</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        
+        /* Navbar */
+        .navbar { background: #2c3e50; color: white; padding: 15px; border-radius: 10px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .logo { font-size: 24px; font-weight: bold; }
+        .nav-links a, .nav-links button { margin-left: 10px; color: white; text-decoration: none; background: #3498db; padding: 5px 10px; border-radius: 5px; border: none; cursor: pointer; }
+        .nav-links button { background: #e74c3c; }
+        
+        /* Forme */
+        .auth-box, .post-form { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+        input, textarea { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; }
+        button { background: #3498db; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { opacity: 0.8; }
+        
+        /* Postovi */
+        .post { background: white; padding: 15px; border-radius: 10px; margin-bottom: 15px; }
+        .post h3 { margin-bottom: 10px; color: #2c3e50; }
+        .post-meta { font-size: 12px; color: #7f8c8d; margin-bottom: 10px; }
+        .post-content { margin-bottom: 10px; line-height: 1.5; }
+        .delete-btn { background: #e74c3c; padding: 5px 10px; font-size: 12px; }
+        
+        .hidden { display: none; }
+        .message { padding: 10px; border-radius: 5px; margin: 10px 0; display: none; }
+        .message.success { background: #d4edda; color: #155724; display: block; }
+        .message.error { background: #f8d7da; color: #721c24; display: block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Navbar -->
+        <div class="navbar">
+            <div class="logo">📝 Blogić</div>
+            <div class="nav-links" id="navLinks">
+                <a href="#" onclick="showPosts()">🏠 Početna</a>
+                <div id="authButtons">
+                    <a href="#" onclick="showLogin()">🔑 Prijava</a>
+                    <a href="#" onclick="showRegister()">📝 Registracija</a>
+                </div>
+                <div id="userButtons" class="hidden">
+                    <span id="usernameSpan" style="margin-right: 10px;"></span>
+                    <a href="#" onclick="showNewPost()">✍️ Novi post</a>
+                    <button onclick="logout()">🚪 Odjava</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Forms -->
+        <div id="loginBox" class="auth-box">
+            <h2>Prijava</h2>
+            <input type="text" id="loginUsername" placeholder="Korisničko ime">
+            <input type="password" id="loginPassword" placeholder="Lozinka">
+            <button onclick="login()">Prijavi se</button>
+        </div>
+
+        <div id="registerBox" class="auth-box hidden">
+            <h2>Registracija</h2>
+            <input type="text" id="regUsername" placeholder="Korisničko ime">
+            <input type="password" id="regPassword" placeholder="Lozinka">
+            <button onclick="register()">Registruj se</button>
+        </div>
+
+        <div id="newPostBox" class="post-form hidden">
+            <h2>Novi post</h2>
+            <input type="text" id="postTitle" placeholder="Naslov">
+            <textarea id="postContent" rows="5" placeholder="Sadržaj"></textarea>
+            <button onclick="createPost()">Objavi</button>
+        </div>
+
+        <div id="message" class="message"></div>
+
+        <!-- Posts container -->
+        <div id="postsContainer"></div>
+    </div>
+
+    <script>
+        let currentUser = null;
+
+        function showMessage(msg, type) {
+            const msgDiv = document.getElementById('message');
+            msgDiv.textContent = msg;
+            msgDiv.className = `message ${type}`;
+            setTimeout(() => {
+                msgDiv.style.display = 'none';
+                msgDiv.className = 'message';
+            }, 2000);
+        }
+
+        function showLogin() {
+            document.getElementById('loginBox').classList.remove('hidden');
+            document.getElementById('registerBox').classList.add('hidden');
+            document.getElementById('newPostBox').classList.add('hidden');
+        }
+
+        function showRegister() {
+            document.getElementById('registerBox').classList.remove('hidden');
+            document.getElementById('loginBox').classList.add('hidden');
+            document.getElementById('newPostBox').classList.add('hidden');
+        }
+
+        function showNewPost() {
+            document.getElementById('newPostBox').classList.remove('hidden');
+            document.getElementById('loginBox').classList.add('hidden');
+            document.getElementById('registerBox').classList.add('hidden');
+        }
+
+        function showPosts() {
+            document.getElementById('newPostBox').classList.add('hidden');
+            document.getElementById('loginBox').classList.add('hidden');
+            document.getElementById('registerBox').classList.add('hidden');
+            loadPosts();
+        }
+
+        async function register() {
+            const username = document.getElementById('regUsername').value;
+            const password = document.getElementById('regPassword').value;
+            
+            const res = await fetch('http://localhost:3000/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            
+            if (data.success) {
+                showMessage('Registracija uspješna! Prijavite se.', 'success');
+                showLogin();
+            } else {
+                showMessage(data.message, 'error');
+            }
+        }
+
+        async function login() {
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            const res = await fetch('http://localhost:3000/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            
+            if (data.success) {
+                currentUser = data.user;
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                document.getElementById('authButtons').classList.add('hidden');
+                document.getElementById('userButtons').classList.remove('hidden');
+                document.getElementById('usernameSpan').textContent = `👤 ${currentUser.username}`;
+                showMessage('Dobrodošli!', 'success');
+                showPosts();
+            } else {
+                showMessage(data.message, 'error');
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('user');
+            document.getElementById('authButtons').classList.remove('hidden');
+            document.getElementById('userButtons').classList.add('hidden');
+            showPosts();
+        }
+
+        async function loadPosts() {
+            const res = await fetch('http://localhost:3000/posts');
+            const posts = await res.json();
+            
+            const container = document.getElementById('postsContainer');
+            
+            if (posts.length === 0) {
+                container.innerHTML = '<div style="text-align:center; padding:40px;">📭 Još nema postova. Budite prvi!</div>';
+                return;
+            }
+            
+            container.innerHTML = posts.map(post => `
+                <div class="post">
+                    <h3>${escapeHtml(post.title)}</h3>
+                    <div class="post-meta">👤 ${escapeHtml(post.username)} | 🕐 ${new Date().toLocaleDateString()}</div>
+                    <div class="post-content">${escapeHtml(post.content)}</div>
+                    ${currentUser && currentUser.id === post.user_id ? `<button class="delete-btn" onclick="deletePost(${post.id})">🗑️ Obriši</button>` : ''}
+                </div>
+            `).join('');
+        }
+
+        async function createPost() {
+            if (!currentUser) {
+                showMessage('Morate biti prijavljeni!', 'error');
+                return;
+            }
+            
+            const title = document.getElementById('postTitle').value;
+            const content = document.getElementById('postContent').value;
+            
+            const res = await fetch('http://localhost:3000/posts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, content, user_id: currentUser.id })
+            });
+            
+            if (res.ok) {
+                showMessage('Post objavljen!', 'success');
+                document.getElementById('postTitle').value = '';
+                document.getElementById('postContent').value = '';
+                loadPosts();
+                showPosts();
+            }
+        }
+
+        async function deletePost(id) {
+            if (!confirm('Obriši post?')) return;
+            await fetch(`http://localhost:3000/posts/${id}`, { method: 'DELETE' });
+            loadPosts();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Provjeri da li je korisnik već prijavljen
+        const savedUser = localStorage.getItem('user');
+        if (savedUser) {
+            currentUser = JSON.parse(savedUser);
+            document.getElementById('authButtons').classList.add('hidden');
+            document.getElementById('userButtons').classList.remove('hidden');
+            document.getElementById('usernameSpan').textContent = `👤 ${currentUser.username}`;
+        }
+        
+        loadPosts();
+    </script>
+</body>
+</html>
